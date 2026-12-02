@@ -1,6 +1,6 @@
 /**
  * ui.js — Kontrol UI, preset kamera, hotspot, simulasi sensor & stop kontak
- * Smart Solar Bus Stop 3D — Halte UPI Bandung (Real-Life Urban Implementation)
+ * Smart Solar Bus Stop 3D — Halte Alun-Alun Bandung (Real-Life Urban Implementation)
  * Kelompok 3 • Fisika 5C
  */
 

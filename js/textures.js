@@ -183,7 +183,7 @@ function createSignboardTexture() {
 
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff'; ctx.font = '800 78px "Space Grotesk", sans-serif';
-  ctx.fillText('HALTE UPI', 186, 98);
+  ctx.fillText('HALTE Alun-Alun Bandung', 186, 98);
   ctx.fillStyle = '#b9cbe4'; ctx.font = '500 30px "Space Grotesk", sans-serif';
   ctx.fillText('Jl. Dr. Setiabudhi  ·  Universitas Pendidikan Indonesia', 190, 142);
 
@@ -322,7 +322,7 @@ function updateLcdDisplay(elapsed, isNightMode) {
   c.fillStyle = '#f59e0b'; c.fillRect(0, 100, W, 5);
   drawBusIcon(c, 30, 24, 66, '#ffffff', '#0d2b55');
   c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = '800 42px "Space Grotesk", sans-serif';
-  c.fillText('HALTE UPI', 116, 56);
+  c.fillText('HALTE Alun-Alun Bandung', 116, 56);
   c.fillStyle = '#a9c1e3'; c.font = '500 19px "Space Grotesk", sans-serif';
   c.fillText('Jl. Dr. Setiabudhi, Bandung  ·  UPI Bus Stop', 118, 85);
 
@@ -508,7 +508,7 @@ function createCabinetTexture() {
 
   ctx.fillStyle = '#e5e7eb'; ctx.fillRect(70, 600, W - 140, 34);
   ctx.fillStyle = '#1f2937'; ctx.font = '700 17px "JetBrains Mono", monospace';
-  ctx.fillText('PANEL PLTS & IoT · HALTE UPI-03', W / 2, 623);
+  ctx.fillText('PANEL PLTS & IoT · HALTE Alun-Alun Bandung-03', W / 2, 623);
 
   // kartu inspeksi yang ditempel petugas (sedikit miring)
   ctx.save();
@@ -692,7 +692,7 @@ function createBrailleTexture() {
   const [cv, ctx] = newCanvas(360, 140);
   ctx.fillStyle = '#b8bec6'; ctx.fillRect(0, 0, 360, 140);
   ctx.fillStyle = '#1f2937'; ctx.font = '800 20px "Space Grotesk", sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('HALTE UPI', 18, 32);
+  ctx.fillText('HALTE Alun-Alun Bandung', 18, 32);
   ctx.font = '500 14px "Space Grotesk", sans-serif'; ctx.fillText('K1 · K4 · K5 · TMB K2', 18, 54);
   const rng = makeRng(3601);
   for (let cell = 0; cell < 14; cell++) {

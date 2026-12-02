@@ -5,7 +5,7 @@
  * Fitur Utama:
  *  1. Dynamic Traffic Bubble (~175 m di sekitar fokus kamera): Pool 20 kendaraan AI ringan (.glb rendah poligon +
  *     variasi cat bodi perkotaan GTA SA + contact blob shadow) yang patuh lajur kiri Indonesia, menjaga jarak aman,
- *     mengerem halus di persimpangan, dan steril 100% dari koridor utama Halte UPI (0, 0).
+ *     mengerem halus di persimpangan, dan steril 100% dari koridor utama Halte Alun-Alun (0, 0).
  *  2. Sidewalk Pedestrian Bubble (~135 m): Pool 12 pejalan kaki .glb beranimasi tulang dengan tinggi proporsional 1:1
  *     (1,64 m – 1,73 m sesuai tinggi armature asli masing-masing .glb + contact blob shadow) di trotoar jalan H & V.
  *  3. Armada 5 Bus Listrik Koridor Otonom (TMB-E02 s/d TMB-E06 + pelacakan TMB-E01 Pusat):
@@ -114,7 +114,7 @@
   window.OpenWorldTraffic = Traffic;
 
   // =========================================================================
-  // 1. HELPER KOORDINAT FOKUS KAMERA & ZONA STERIL KORIDOR UTAMA HALTE UPI
+  // 1. HELPER KOORDINAT FOKUS KAMERA & ZONA STERIL KORIDOR UTAMA HALTE ALUN-ALUN
   // =========================================================================
   function getFocusXZ() {
     if (typeof controls !== 'undefined' && controls && controls.target) {
@@ -129,7 +129,7 @@
     return { x: 0, z: 0 };
   }
 
-  // Koridor utama Halte UPI + bentang hero Jl. Dr. Setiabudhi (X = ±232 m) dimiliki 100% oleh lalu lintas
+  // Koridor utama Halte Alun-Alun + bentang hero Jl. Dr. Setiabudhi (X = ±232 m) dimiliki 100% oleh lalu lintas
   // 1:1 js/refine2.js -> armada AI bubble tidak boleh tumpang-tindih / memicu "seam" di bentang ini.
   function isInCentralHeroCorridor(x, z) {
     return (x > -232.0 && x < 232.0 && z > -14.0 && z < 24.0);

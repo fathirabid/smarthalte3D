@@ -240,7 +240,7 @@
     // Lampu plafon linier:
     if (typeof shelterCeilingLight !== 'undefined' && shelterCeilingLight) shelterCeilingLight.position.z += DZ;
 
-    // Papan nama fasad atap "HALTE UPI":
+    // Papan nama fasad atap "HALTE Alun-Alun Bandung" (signGroup) diposisikan secara manual agar duduk gagah di atas fascia depan:
     // Jika berada di dalam roofGroup (oleh refine.js), posisikan secara lokal di muka fascia depan (z = 1.425, y = 0.16);
     // jika berada langsung di shelterGroup, posisikan di koordinat dunia (0, 3.36, 0.82) agar tidak tenggelam!
     const roofGroupObj = findAll(shelterGroup, o => o.isGroup && Math.abs(o.rotation.x - (-THREE.MathUtils.degToRad(8.5))) < 1e-3)[0];
@@ -1259,7 +1259,7 @@
     }
 
     // 11) 6 Blok Kota yang dibatasi oleh Jalan Utama & 4 Jalan Simpang:
-    //     - Blok Tengah-Utara (idx === 1, tepat di belakang Halte UPI) tetap Taman Hijau Kota & Gazebo
+    //     - Blok Tengah-Utara (idx === 1, tepat di belakang Halte Alun-Alun) tetap Taman Hijau Kota & Gazebo
     //     - 5 Blok Komersial di sekelilingnya menggunakan pelataran beton perkotaan (urban paved compound) khas blok kota nyata
     const urbanCompoundMat = new THREE.MeshStandardMaterial({ color: 0x565e68, roughness: 0.90 });
     [
@@ -1808,7 +1808,7 @@
     const liveryLeftMat  = new THREE.MeshStandardMaterial({ map: createMjtSideLiveryTexture(true),  roughness: 0.28, metalness: 0.18 });
     const frontMaskMat   = new THREE.MeshStandardMaterial({ map: createMjtFrontMaskTexture(), roughness: 0.28, metalness: 0.20 });
     const rearMaskMat    = new THREE.MeshStandardMaterial({ map: createMjtRearTexture(), roughness: 0.30, metalness: 0.20 });
-    const destTex        = createBusLedDestTexture('HALTE UPI · SETIABUDHI', 'K4');
+    const destTex        = createBusLedDestTexture('HALTE Alun-Alun · BANDUNG', 'K4');
     const destMat        = new THREE.MeshStandardMaterial({
       map: destTex, emissive: 0xffffff, emissiveMap: destTex, emissiveIntensity: 0.95, roughness: 0.2
     });
@@ -4183,7 +4183,7 @@
       c.font = '600 26px "Space Grotesk", sans-serif'; c.fillText(subTxt, 256, 110);
       return toTexture(cv);
     };
-    const signSetiabudhiMat = new THREE.MeshStandardMaterial({ map: makeStreetSignTex('JL. DR. SETIABUDHI', 'Kawasan Halte UPI Bandung'), side: THREE.DoubleSide });
+    const signSetiabudhiMat = new THREE.MeshStandardMaterial({ map: makeStreetSignTex('JL. DR. SETIABUDHI', 'Kawasan Halte Alun-Alun Bandung'), side: THREE.DoubleSide });
     const signKampusMat     = new THREE.MeshStandardMaterial({ map: makeStreetSignTex('JL. KAMPUS UPI', 'Simpang Komuter Terpadu'), side: THREE.DoubleSide });
 
     [
@@ -5365,7 +5365,7 @@
     const op = b.op === 'TMB' ? 'Trans Metro Bandung' : 'Metro Jabar Trans';
     const who = 'Bus ' + op + ' koridor ' + b.code.replace(/(\D)(\d)/, '$1 $2') + ', jurusan ' + b.dest;
     return [
-      ['soon', 'Perhatian. ' + who + ', akan segera tiba di Halte UPI. Harap menunggu di belakang garis kuning.', 6000, b.code + ' menuju ' + b.dest + ' akan segera tiba.'],
+      ['soon', 'Perhatian. ' + who + ', akan segera tiba di Halte Alun-Alun Bandung. Harap menunggu di belakang garis kuning.', 6000, b.code + ' menuju ' + b.dest + ' akan segera tiba.'],
       ['arrive', who + ', telah tiba. Dahulukan penumpang turun. Penumpang disabilitas dapat menekan tombol bantuan.', 7000, b.code + ' telah tiba. Dahulukan penumpang turun.'],
       ['depart', who + ', akan segera berangkat. Harap berhati-hati.', 5000, b.code + ' akan berangkat. Harap berhati-hati.'],
     ];

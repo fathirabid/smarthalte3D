@@ -1,6 +1,6 @@
 /**
  * components.js — Data komponen IoT & spesifikasi teknis
- * Smart Solar Bus Stop — Halte UPI Bandung (Real-Life Urban Implementation)
+ * Smart Solar Bus Stop — Halte Alun-Alun Bandung (Real-Life Urban Implementation)
  * Kelompok 3 • Fisika 5C
  *
  * Komponen skala nyata (komersial/industri), bukan komponen prototipe mini.

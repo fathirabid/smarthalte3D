@@ -96,7 +96,7 @@
       id: 'halte-upi',
       code: 'BRT-01',
       name: 'Halte Pusat UPI Setiabudhi',
-      signTitle: 'HALTE UPI',
+      signTitle: 'HALTE Alun-Alun Bandung',
       signSub: 'Jl. Dr. Setiabudhi  ·  Universitas Pendidikan Indonesia',
       districtId: 'campus',
       x: 0.0,
@@ -260,7 +260,7 @@
     satelliteLodEntries: [],
     clonedCircuitLabelGroups: [],
     clonedMaterialSyncPairs: [],
-    activeStationId: 'halte-upi',
+    activeStationId: 'halte-alun-alun',
     activeDistrictId: 'campus',
     gtaSaMode: true,
     worldGroup: null,
@@ -284,7 +284,7 @@
     },
     isNearAnyRoadOrExclusion(minX, maxX, minZ, maxZ, pad) {
       const p = pad || 0;
-      // 1) Zona Eksklusi Koridor Pusat Halte UPI (0, 0)
+      // 1) Zona Eksklusi Koridor Pusat Halte Alun-Alun (0, 0)
       if (maxX > -63 - p && minX < 63 + p && maxZ > -52 - p && minZ < 61 + p) return true;
       // 2) Zona Eksklusi 5 Stasiun Halte Satelit
       for (let i = 1; i < SOLAR_STATIONS.length; i++) {
@@ -1440,7 +1440,7 @@
         const bMinX = xL + padL, bMaxX = xR - padR;
         const bMinZ = zT + padT, bMaxZ = zB - padB;
 
-        // Kolom tengah (-420 .. +420) yang memiliki Jl. Kampus Barat (-21) & Timur (+22) serta Koridor Pusat Halte UPI (-58..+58)
+        // Kolom tengah (-420 .. +420) yang memiliki Jl. Kampus Barat (-21) & Timur (+22) serta Koridor Pusat Halte Alun-Alun (-58..+58)
         if (xL === -420 && xR === 420 && zT >= -340 && zB <= 340) {
           addPavedSubBlock(bMinX, -26.8, bMinZ, bMaxZ, true);
           addPavedSubBlock(27.8, bMaxX, bMinZ, bMaxZ, true);
