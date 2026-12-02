@@ -95,9 +95,9 @@
     {
       id: 'halte-upi',
       code: 'BRT-01',
-      name: 'Halte Pusat UPI Setiabudhi',
+      name: 'Halte Alun-Alun Bandung',
       signTitle: 'HALTE Alun-Alun Bandung',
-      signSub: 'Jl. Dr. Setiabudhi  ·  Universitas Pendidikan Indonesia',
+      signSub: 'Jl. Asia Afrika  ·  Bandung Smart Solar Bus Stop',
       districtId: 'campus',
       x: 0.0,
       originZ: 0.0,
