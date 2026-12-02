@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Solar Bus Stop 3D — Halte UPI Bandung (Kelompok 3)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #f1f5f9;
+      user-select: none;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom scrollbar untuk panel inspektor */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.8);
+    }
+    /* Pin hotspot 3D */
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.2s ease, opacity 0.25s ease;
+      z-index: 15;
+      pointer-events: auto;
+    }
+    .hotspot-pin:hover {
+      transform: translate(-50%, -50%) scale(1.12);
+      z-index: 25;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.9); opacity: 0.85; }
+      70% { transform: scale(1.75); opacity: 0; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    .pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid currentColor;
+      animation: pulseRing 2s infinite;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden">
+
+  <!-- Kanvas Utama 3D -->
+  <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+  <!-- Lapisan Hotspot Interaktif 3D -->
+  <div id="hotspots-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+  <!-- Notifikasi Toast Pengganti alert() -->
+  <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+    <div id="toast-content" class="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-emerald-500/50 text-slate-100 text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md flex items-center gap-2.5">
+      <span id="toast-icon" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+      <span id="toast-text">Sistem aktif</span>
+    </div>
+  </div>
+
+  <!-- HEADER BAR ATAS -->
+  <header class="fixed top-0 left-0 right-0 z-30 p-2.5 sm:p-3.5 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+    <!-- Identitas Proyek -->
+    <div class="pointer-events-auto flex items-center gap-3 bg-slate-900/80 hover:bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-2xl px-3.5 py-2 shadow-xl">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center shadow-lg shrink-0">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M7.05 16.95l-1.414 1.414m0-11.314l1.414 1.414m11.314 11.314l1.414 1.414M12 8a4 4 0 100 8 4 4 0 000-8z" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Kelompok 3 • Fisika 5C</span>
+          <span id="scale-badge" class="hidden sm:inline-block text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Skala Penuh 1:1</span>
+        </div>
+        <h1 class="text-sm sm:text-base font-bold text-white leading-tight mt-0.5">Smart Solar Bus Stop — Halte UPI Bandung</h1>
+      </div>
+    </div>
+
+    <!-- Kontrol Simulasi Cepat -->
+    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2 bg-slate-900/80 backdrop-blur-md border border-slate-700/70 rounded-2xl p-1.5 shadow-xl">
+      <!-- Toggle Siang / Malam + PIR -->
+      <button id="btn-time-mode" onclick="toggleTimeMode()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 transition">
+        <span id="time-icon">☀️</span>
+        <span id="time-label">Mode Siang (Charging)</span>
+      </button>
+
+      <!-- Toggle Skala Penuh vs Maket 1:25 -->
+      <button id="btn-maket-mode" onclick="toggleMaketMode()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-600/60 hover:bg-slate-700 transition">
+        <span>📐</span>
+        <span id="maket-label">Desain Skala Penuh</span>
+      </button>
+
+      <!-- Toggle X-Ray / Rangka -->
+      <button id="btn-xray-mode" onclick="toggleXrayMode()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-600/60 hover:bg-slate-700 transition" title="Mode Rangka & Jalur Kabel IoT">
+        <span>⚡</span>
+        <span class="hidden md:inline">X-Ray Kabel</span>
+      </button>
+
+      <!-- Toggle Pin Label 3D -->
+      <button id="btn-pins-mode" onclick="toggleHotspots()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 hover:bg-cyan-500/30 transition" title="Tampilkan/Sembunyikan Pin Komponen">
+        <span>📍</span>
+        <span class="hidden md:inline">Pin 3D</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- TOMBOL BUKA/TUTUP SIDEBAR KIRI -->
+  <button id="btn-toggle-sidebar" onclick="toggleSidebar()" class="fixed top-20 left-3 z-30 pointer-events-auto flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 text-xs font-semibold text-slate-100 shadow-lg transition">
+    <svg id="sidebar-chevron" class="w-4 h-4 text-cyan-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+    </svg>
+    <span id="sidebar-toggle-text">Panel Teknis</span>
+  </button>
+
+  <!-- SIDEBAR KIRI (INSPEKTOR KOMPONEN & NERACA ENERGI) -->
+  <aside id="left-sidebar" class="fixed top-32 bottom-20 left-3 z-20 w-[calc(100vw-1.5rem)] sm:w-88 max-w-sm bg-slate-900/85 backdrop-blur-xl border border-slate-700/75 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300">
+    <!-- Tab Navigasi Sidebar -->
+    <div class="grid grid-cols-2 gap-1 p-2 bg-slate-950/60 border-b border-slate-800 shrink-0">
+      <button id="tab-components" onclick="switchTab('components')" class="py-2 px-2.5 rounded-xl text-xs font-semibold bg-cyan-600 text-white shadow transition">
+        Komponen & IoT
+      </button>
+      <button id="tab-energy" onclick="switchTab('energy')" class="py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+        Neraca Energi Surya
+      </button>
+    </div>
+
+    <!-- KONTEN TAB 1: KOMPONEN & INSPEKTOR -->
+    <div id="panel-components" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+      <!-- Kartu Detail Komponen Aktif -->
+      <div id="component-detail-card" class="rounded-xl bg-gradient-to-br from-slate-800/90 to-slate-900/95 border border-cyan-500/40 p-3.5 shadow-lg">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span id="detail-category" class="text-[10px] font-semibold uppercase tracking-wider text-cyan-400">Ikhtisar Arsitektur</span>
+            <h2 id="detail-title" class="text-sm font-bold text-white mt-0.5">Halte Pintar UPI Bandung</h2>
+          </div>
+          <span id="detail-power-badge" class="text-[11px] font-mono-tech font-semibold px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
+            49,8 Wh/hari
+          </span>
+        </div>
+        <p id="detail-desc" class="text-xs text-slate-300 leading-relaxed mt-2">
+          Pengembangan desain halte trans-urban yang ramah disabilitas (ramp kursi roda &amp; guiding block), tahan vandalisme, serta mandiri energi menggunakan panel surya kemiringan 10° menghadap Utara.
+        </p>
+        <div id="detail-specs" class="mt-2.5 pt-2.5 border-t border-slate-700/70 grid grid-cols-2 gap-1.5 text-[11px]">
+          <div class="bg-slate-950/50 rounded-lg p-2">
+            <div class="text-slate-400">Kapasitas PV</div>
+            <div class="font-mono-tech font-semibold text-cyan-300">16,2 Wp (10° Utara)</div>
+          </div>
+          <div class="bg-slate-950/50 rounded-lg p-2">
+            <div class="text-slate-400">Otonomi Baterai</div>
+            <div class="font-mono-tech font-semibold text-emerald-300">186,75 Wh (3 Hari)</div>
+          </div>
+        </div>
+        <!-- Tombol Aksi Kontekstual (misal Uji Panic Button / PIR) -->
+        <div id="detail-action-container" class="mt-2.5 hidden"></div>
+      </div>
+
+      <!-- Daftar Komponen Interaktif -->
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1 pt-1">
+        Pilih Komponen untuk Fokus 3D:
+      </div>
+      <div id="component-list" class="space-y-1.5"></div>
+    </div>
+
+    <!-- KONTEN TAB 2: NERACA ENERGI & METEOROLOGI BANDUNG -->
+    <div id="panel-energy" class="hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+      <!-- Ringkasan Kalkulasi Draft 2 -->
+      <div class="rounded-xl bg-slate-800/70 border border-slate-700/80 p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-white">Ringkasan Sistem Kelistrikan</span>
+          <span class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Off-Grid 5V DC</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-center">
+          <div class="bg-slate-950/60 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">Total Beban</div>
+            <div class="font-mono-tech font-bold text-amber-300 text-xs mt-0.5">49,8 Wh</div>
+            <div class="text-[9px] text-slate-500">per hari</div>
+          </div>
+          <div class="bg-slate-950/60 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">Baterai (3d)</div>
+            <div class="font-mono-tech font-bold text-emerald-300 text-xs mt-0.5">186,75 Wh</div>
+            <div class="text-[9px] text-slate-500">DoD 80%</div>
+          </div>
+          <div class="bg-slate-950/60 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">Panel Surya</div>
+            <div class="font-mono-tech font-bold text-cyan-300 text-xs mt-0.5">16,2 Wp</div>
+            <div class="text-[9px] text-slate-500">PSH 4 jam</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rincian Beban Harian (Tabel Draft 2) -->
+      <div class="rounded-xl bg-slate-800/60 border border-slate-700/70 p-3">
+        <h3 class="font-semibold text-slate-200 mb-2">Rincian Beban Harian (49,8 Wh/hari)</h3>
+        <div class="space-y-2">
+          <div>
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-300">ESP32-CAM CCTV Mini (1,2W × 24j)</span>
+              <span class="font-mono-tech text-cyan-300">28,8 Wh (57,8%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-950 rounded-full mt-1 overflow-hidden">
+              <div class="h-full bg-cyan-500 rounded-full" style="width: 57.8%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-300">ESP32 + Sensor PIR &amp; LDR (0,5W × 24j)</span>
+              <span class="font-mono-tech text-emerald-300">12,0 Wh (24,1%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-950 rounded-full mt-1 overflow-hidden">
+              <div class="h-full bg-emerald-500 rounded-full" style="width: 24.1%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-300">Layar Digital LCD 16×2 I2C (0,5W × 12j)</span>
+              <span class="font-mono-tech text-indigo-300">6,0 Wh (12,0%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-950 rounded-full mt-1 overflow-hidden">
+              <div class="h-full bg-indigo-500 rounded-full" style="width: 12.0%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-300">Lampu LED Strip Adaptif (0,3W × 6j)</span>
+              <span class="font-mono-tech text-amber-300">1,8 Wh (3,6%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-950 rounded-full mt-1 overflow-hidden">
+              <div class="h-full bg-amber-400 rounded-full" style="width: 3.6%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-300">Panic Button &amp; Buzzer (0,05W × 24j)</span>
+              <span class="font-mono-tech text-rose-300">1,2 Wh (2,4%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-950 rounded-full mt-1 overflow-hidden">
+              <div class="h-full bg-rose-500 rounded-full" style="width: 2.4%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simulasi Radiasi & Faktor Bayangan Bandung (NASA POWER) -->
+      <div class="rounded-xl bg-slate-800/60 border border-slate-700/70 p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="font-semibold text-slate-200">Radiasi Surya Bandung (NASA POWER)</h3>
+          <span class="text-[10px] text-slate-400">-6,92°S, 107,61°E</span>
+        </div>
+        <p class="text-[11px] text-slate-400">
+          GHI Rata-rata: <strong class="text-white">5,01 kWh/m²/hari</strong> (Puncak Sep: 5,84; Terendah Feb: 4,39). Pilih skenario bayangan pohon/gedung:
+        </p>
+        <div class="grid grid-cols-3 gap-1">
+          <button onclick="setShadingScenario(0.95, this)" class="shade-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:border-cyan-400">
+            Minim (0,95)
+          </button>
+          <button onclick="setShadingScenario(0.85, this)" class="shade-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-cyan-600/30 text-cyan-200 border border-cyan-400">
+            Dasar (0,85)
+          </button>
+          <button onclick="setShadingScenario(0.70, this)" class="shade-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:border-cyan-400">
+            Besar (0,70)
+          </button>
+        </div>
+        <div class="bg-slate-950/70 rounded-lg p-2.5 flex items-center justify-between">
+          <span class="text-[11px] text-slate-400">Estimasi Panen Energi Efektif:</span>
+          <span id="solar-yield-output" class="font-mono-tech font-bold text-emerald-400 text-xs">68,9 Wh/hari (Surplus +38%)</span>
+        </div>
+      </div>
+
+      <!-- Catatan Bahan Maket 1:25 -->
+      <div class="rounded-xl bg-amber-950/30 border border-amber-500/30 p-3">
+        <h3 class="font-semibold text-amber-200 text-xs">Spesifikasi Maket Prototipe (Skala 1:25)</h3>
+        <ul class="text-[11px] text-amber-100/80 mt-1.5 space-y-1 list-disc list-inside">
+          <li>Alas &amp; Fondasi: Triplek / MDF</li>
+          <li>Dinding &amp; Atap: Foam Board + Akrilik Transparan</li>
+          <li>Rangka, Bangku &amp; Tiang: Stik Es Krim</li>
+          <li>Elektronik: ESP32 DevKit V1, Mini Solar 5V 1-2W, 2×18650, CN3065, BMS, MT3608, LCD 16×2 I2C, PIR HC-SR501, LDR</li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+  <!-- BAR PRESET KAMERA BAWAH -->
+  <footer class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-3xl pointer-events-none flex flex-col items-center gap-1.5">
+    <div class="pointer-events-auto flex items-center gap-1.5 overflow-x-auto max-w-full bg-slate-900/85 backdrop-blur-md border border-slate-700/75 rounded-2xl p-1.5 shadow-2xl">
+      <button onclick="setCameraPreset('perspective')" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600 text-white whitespace-nowrap transition">
+        🎥 Perspektif 3/4
+      </button>
+      <button onclick="setCameraPreset('solar')" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap transition">
+        ☀️ Atap Panel Surya (10°)
+      </button>
+      <button onclick="setCameraPreset('iot')" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap transition">
+        🔌 Interior &amp; Box IoT
+      </button>
+      <button onclick="setCameraPreset('front')" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap transition">
+        🚏 Tampak Depan
+      </button>
+      <button onclick="setCameraPreset('side')" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap transition">
+        ♿ Samping &amp; Aksesibilitas
+      </button>
+    </div>
+    <div class="hidden sm:block text-[10px] text-slate-400 bg-slate-950/60 px-3 py-0.5 rounded-full backdrop-blur-sm">
+      Kontrol 3D: Klik &amp; Seret untuk Memutar • Scroll untuk Zoom • Klik Kanan / 2 Jari untuk Geser
+    </div>
+  </footer>
+
+  <script>
+    // ============================================================================
+    // 1. DATA KOMPONEN & SPESIFIKASI TEKNIS (BERDASARKAN DRAFT 1, 2, & 3 KELOMPOK 3)
+    // ============================================================================
+    const COMPONENTS_DATA = [
+      {
+        id: 'solar',
+        name: 'Array Panel Surya (10° Utara)',
+        shortName: 'Panel Surya 10°',
+        category: 'Pembangkit Fotovoltaik',
+        powerBadge: '16,2 Wp / 5V 2W',
+        color: '#06b6d4',
+        anchor: new THREE.Vector3(0, 3.12, -0.15),
+        camPos: new THREE.Vector3(2.8, 4.9, -3.4),
+        camTarget: new THREE.Vector3(0, 2.95, -0.1),
+        description:
+          'Modul surya polycrystalline dipasang pada atap miring 10° menghadap Utara (Azimut 0°) sesuai optimasi lintang Bandung (-6,92° S). Menggunakan rel aluminium anti-karat untuk meminimalkan beban angin dan memaksimalkan tangkapan radiasi matahari.',
+        specs: [
+          { label: 'Kapasitas Sistem / Maket', value: '16,2 Wp / 5V 1–2W' },
+          { label: 'Kemiringan & Azimut', value: '10° Utara (Azimut 0°)' },
+          { label: 'Efisiensi Konversi', value: '15% – 20% Poly-Si' },
+          { label: 'Radiasi GHI Bandung', value: '5,01 kWh/m²/hari' }
+        ]
+      },
+      {
+        id: 'iotbox',
+        name: 'Box Kontrol IoT & Penyimpanan Baterai',
+        shortName: 'Box ESP32 & Baterai',
+        category: 'Manajemen Energi & Kontrol',
+        powerBadge: '186,75 Wh (3 Hari)',
+        color: '#10b981',
+        anchor: new THREE.Vector3(2.25, 2.52, -0.88),
+        camPos: new THREE.Vector3(1.15, 2.45, 0.45),
+        camTarget: new THREE.Vector3(2.25, 2.50, -0.88),
+        description:
+          'Enklosur tahan cuaca (IP65) di bawah tritisan atap yang melindungi mikrokontroler ESP32 DevKit V1, 2 sel baterai Li-ion 18650 paralel, modul Solar Charger CN3065/TP4056, BMS 1S (proteksi overcharge/overdischarge), serta Boost Converter MT3608 5V.',
+        specs: [
+          { label: 'Mikrokontroler', value: 'ESP32 DevKit V1 (0,5W)' },
+          { label: 'Baterai Cadangan', value: '2× 18650 Li-ion (186,75 Wh)' },
+          { label: 'Charger & Proteksi', value: 'CN3065 + BMS 1S' },
+          { label: 'Regulator Tegangan', value: 'Boost MT3608 (5V DC)' }
+        ]
+      },
+      {
+        id: 'lcd',
+        name: 'Layar Informasi Digital Penumpang',
+        shortName: 'Layar Info LCD 16×2',
+        category: 'Sistem Informasi Transit',
+        powerBadge: '6,0 Wh/hari',
+        color: '#6366f1',
+        anchor: new THREE.Vector3(-2.55, 1.88, 0.55),
+        camPos: new THREE.Vector3(-1.35, 1.92, 1.85),
+        camTarget: new THREE.Vector3(-2.55, 1.88, 0.55),
+        description:
+          'Menjawab temuan penelitian Aini (2023) di mana 73% penumpang mengalami ketidakpastian persepsi waktu perjalanan. Layar LCD 16×2 I2C (prototipe) / panel LED informatif menampilkan estimasi kedatangan bus Metro Jabar Trans & TMB secara real-time.',
+        specs: [
+          { label: 'Modul Prototipe', value: 'LCD 16×2 + Modul I2C' },
+          { label: 'Daya & Durasi', value: '0,5 Watt × 12 jam/hari' },
+          { label: 'Level Logika', value: 'Converter 3,3V – 5V' },
+          { label: 'Rute Terintegrasi', value: 'MJT K1–K5 & TMB K2' }
+        ]
+      },
+      {
+        id: 'lighting',
+        name: 'Penerangan Adaptif LED + Sensor PIR & LDR',
+        shortName: 'Lampu LED + PIR/LDR',
+        category: 'Otomasi Pencahayaan',
+        powerBadge: '1,8 Wh/hari (>90% Hemat)',
+        color: '#f59e0b',
+        anchor: new THREE.Vector3(0, 2.74, -0.15),
+        camPos: new THREE.Vector3(0.4, 2.15, 2.1),
+        camTarget: new THREE.Vector3(0, 2.72, -0.15),
+        description:
+          'Sistem pencahayaan pintar menggunakan sensor cahaya LDR (Photoresistor) dan sensor gerak PIR HC-SR501. Lampu LED strip hanya menyala terang saat lingkungan gelap dan terdeteksi kehadiran penumpang, menghemat energi >90%.',
+        specs: [
+          { label: 'Sensor Gerak & Cahaya', value: 'PIR HC-SR501 + LDR' },
+          { label: 'Daya Lampu LED', value: '0,3 Watt (5V DC)' },
+          { label: 'Durasi Nyala Efektif', value: '6 jam/hari (Adaptif)' },
+          { label: 'Efisiensi Penghematan', value: '> 90% vs Lampu Konvensional' }
+        ],
+        actionLabel: 'Simulasikan Deteksi Gerak Malam (PIR)',
+        actionFn: 'triggerPirDemo'
+      },
+      {
+        id: 'cctv',
+        name: 'Kamera Pengawas Mini CCTV (ESP32-CAM)',
+        shortName: 'CCTV ESP32-CAM',
+        category: 'Keamanan & Anti-Vandalisme',
+        powerBadge: '28,8 Wh/hari',
+        color: '#38bdf8',
+        anchor: new THREE.Vector3(-2.55, 2.75, 0.78),
+        camPos: new THREE.Vector3(-1.5, 2.45, 2.1),
+        camTarget: new THREE.Vector3(-2.55, 2.75, 0.78),
+        description:
+          'Beroperasi siaga 24 jam penuh untuk memantau keamanan penumpang serta mencegah vandalisme dan perusakan fasilitas halte yang disorot dalam laporan Dishub Kota Bandung (Burhanudin, 2025).',
+        specs: [
+          { label: 'Modul Kamera', value: 'ESP32-CAM Mini 5V DC' },
+          { label: 'Konsumsi Daya', value: '1,2 Watt (Siaga 24 Jam)' },
+          { label: 'Energi Harian', value: '28,8 Wh/hari (57,8% beban)' },
+          { label: 'Cakupan Sudut', value: 'Wide-Angle Area Tunggu' }
+        ]
+      },
+      {
+        id: 'panic',
+        name: 'Tombol Darurat (Emergency Panic Button)',
+        shortName: 'Panic Button + Buzzer',
+        category: 'Keselamatan Penumpang',
+        powerBadge: '1,2 Wh/hari',
+        color: '#f43f5e',
+        anchor: new THREE.Vector3(2.62, 1.25, 0.78),
+        camPos: new THREE.Vector3(1.55, 1.45, 2.05),
+        camTarget: new THREE.Vector3(2.62, 1.25, 0.78),
+        description:
+          'Tombol darurat terintegrasi modul buzzer dan sinyal peringatan ke pusat kendali. Dipasang pada ketinggian ergonomis (1,15 m dari lantai) sehingga mudah dijangkau oleh semua penumpang termasuk pengguna kursi roda.',
+        specs: [
+          { label: 'Konsumsi Daya', value: '0,05 Watt (Siaga 24 Jam)' },
+          { label: 'Energi Harian', value: '1,2 Wh/hari' },
+          { label: 'Tinggi Pemasangan', value: '115 cm (Ramah Kursi Roda)' },
+          { label: 'Indikator Lokal', value: 'Buzzer Piezo + LED Strobo' }
+        ],
+        actionLabel: 'Uji Simulasi Tombol Darurat',
+        actionFn: 'triggerPanicDemo'
+      },
+      {
+        id: 'accessibility',
+        name: 'Struktur Inklusif & Aksesibilitas Universal',
+        shortName: 'Struktur & Aksesibilitas',
+        category: 'Arsitektur & Tata Ruang',
+        powerBadge: 'Standar SPM Transit',
+        color: '#a855f7',
+        anchor: new THREE.Vector3(1.9, 0.45, 0.1),
+        camPos: new THREE.Vector3(4.8, 2.2, 3.6),
+        camTarget: new THREE.Vector3(1.5, 0.8, 0.0),
+        description:
+          'Mengatasi temuan penelitian Salsabila et al. (2024) tentang kesetaraan aksesibilitas halte di Bandung. Dilengkapi ramp landai kursi roda, ruang tunggu khusus kursi roda di samping bangku kayu, serta ubin pemandu tunanetra (yellow guiding blocks).',
+        specs: [
+          { label: 'Akses Kursi Roda', value: 'Ramp Landai + Bay Khusus' },
+          { label: 'Pemandu Tunanetra', value: 'Tactile Guiding Blocks' },
+          { label: 'Material Skala Penuh', value: 'Baja Charcoal + Akrilik + Kayu' },
+          { label: 'Material Maket 1:25', value: 'Triplek, Foam Board, Stik Es Krim' }
+        ]
+      }
+    ];
+
+    // ============================================================================
+    // 2. VARIABEL GLOBAL THREE.JS & STATE APLIKASI
+    // ============================================================================
+    let scene, camera, renderer, controls;
+    let clock = new THREE.Clock();
+
+    // State simulasi
+    let isNightMode = false;
+    let isMaketMode = false;
+    let isXrayMode = false;
+    let showHotspots = true;
+    let sidebarOpen = true;
+    let activeComponentId = null;
+    let panicActiveTimer = 0;
+
+    // Animasi kamera halus
+    let cameraAnimating = false;
+    let targetCamPos = new THREE.Vector3(5.6, 3.5, 6.2);
+    let targetLookAt = new THREE.Vector3(0, 1.35, 0);
+
+    // Grup objek 3D utama
+    let shelterGroup, passengersGroup, energyParticlesGroup, wiringGroup;
+    let ambientLight, sunLight, hemiLight, shelterCeilingLight, signPointLight, panicPointLight;
+    let ceilingLedMeshes = [];
+    let panicButtonMesh, panicHaloMesh;
+    let lcdCanvas, lcdCtx, lcdTexture;
+    let solarPanelMaterials = [];
+
+    // Referensi material untuk pergantian Mode Skala Penuh <-> Maket 1:25 <-> X-Ray
+    const swappableMaterials = [];
+    const energyParticles = [];
+
+    // ============================================================================
+    // 3. PEMBUAT TEKSTUR PROSEDURAL (CANVAS TEXTURE)
+    // ============================================================================
+    function createSolarCellTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Latar belakang biru tua sel silikon polikristalin
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#0a1f44');
+      grad.addColorStop(0.5, '#12356e');
+      grad.addColorStop(1, '#091b3a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Kristal halus polikristalin
+      for (let i = 0; i < 180; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.05)' : 'rgba(15, 23, 42, 0.14)';
+        ctx.beginPath();
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (Math.random() - 0.5) * 70, y + (Math.random() - 0.5) * 70);
+        ctx.lineTo(x + (Math.random() - 0.5) * 70, y + (Math.random() - 0.5) * 70);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Grid sel 4x6 dengan garis perak (busbars & fingers)
+      const cols = 4;
+      const rows = 6;
+      const cellW = 512 / cols;
+      const cellH = 512 / rows;
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      for (let c = 0; c <= cols; c++) {
+        ctx.beginPath();
+        ctx.moveTo(c * cellW, 0);
+        ctx.lineTo(c * cellW, 512);
+        ctx.stroke();
+      }
+      for (let r = 0; r <= rows; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * cellH);
+        ctx.lineTo(512, r * cellH);
+        ctx.stroke();
+      }
+
+      // Busbar vertikal di tiap sel
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+      ctx.lineWidth = 1.2;
+      for (let c = 0; c < cols; c++) {
+        const b1 = c * cellW + cellW * 0.33;
+        const b2 = c * cellW + cellW * 0.67;
+        ctx.beginPath();
+        ctx.moveTo(b1, 0);
+        ctx.lineTo(b1, 512);
+        ctx.moveTo(b2, 0);
+        ctx.lineTo(b2, 512);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createSignboardTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 192;
+      const ctx = canvas.getContext('2d');
+
+      // Background gelap metalik
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 1024, 192);
+
+      // Aksen garis hijau-biru energi surya di bagian bawah
+      const barGrad = ctx.createLinearGradient(0, 0, 1024, 0);
+      barGrad.addColorStop(0, '#10b981');
+      barGrad.addColorStop(0.5, '#06b6d4');
+      barGrad.addColorStop(1, '#3b82f6');
+      ctx.fillStyle = barGrad;
+      ctx.fillRect(0, 174, 1024, 18);
+
+      // Ikon Bus & Surya di kiri
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(92, 88, 46, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🚌', 92, 90);
+
+      // Judul Utama: HALTE UPI BANDUNG
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 62px Inter, sans-serif';
+      ctx.fillText('HALTE UPI BANDUNG', 165, 76);
+
+      // Subjudul Koridor
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '600 24px Inter, sans-serif';
+      ctx.fillText('SMART SOLAR BUS STOP  •  METRO JABAR TRANS & TMB', 168, 134);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createRouteBoardTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 768;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      // Latar putih bersih modern
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 768, 1024);
+
+      // Header biru tua Dishub / MJT
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 768, 135);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(0, 135, 768, 10);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px Inter, sans-serif';
+      ctx.fillText('INFORMASI RUTE & ENERGI SURYA', 36, 58);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 22px Inter, sans-serif';
+      ctx.fillText('Halte UPI Bandung • Koridor Integrasi BRT', 36, 100);
+
+      // Daftar Koridor dari Draft 2
+      const routes = [
+        { code: 'MJT K1', name: 'Leuwipanjang — Soreang', color: '#ef4444' },
+        { code: 'MJT K2', name: 'Kota Baru Parahyangan — Alun-Alun', color: '#f59e0b' },
+        { code: 'MJT K3', name: 'Baleendah — BEC Bandung', color: '#10b981' },
+        { code: 'MJT K4', name: 'Leuwipanjang — Dago / UPI', color: '#06b6d4' },
+        { code: 'MJT K5', name: 'Dipatiukur — Jatinangor (Unpad)', color: '#8b5cf6' },
+        { code: 'TMB K2', name: 'Cicaheum — Cibeureum', color: '#ec4899' }
+      ];
+
+      let y = 185;
+      routes.forEach((r) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.fillRect(36, y, 696, 68);
+        ctx.strokeRect(36, y, 696, 68);
+
+        ctx.fillStyle = r.color;
+        ctx.fillRect(48, y + 12, 118, 44);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(r.code, 107, y + 41);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '600 23px Inter, sans-serif';
+        ctx.fillText(r.name, 185, y + 42);
+        y += 82;
+      });
+
+      // Grafik Mini Radiasi Matahari Bandung (NASA POWER)
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(36, 700, 696, 285);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 23px Inter, sans-serif';
+      ctx.fillText('POTENSI ENERGI SURYA MANDIRI (NASA POWER)', 56, 742);
+      ctx.fillStyle = '#475569';
+      ctx.font = '19px Inter, sans-serif';
+      ctx.fillText('GHI Rata-rata: 5,01 kWh/m²/hari  |  Beban Halte: 49,8 Wh/hari', 56, 774);
+
+      const monthly = [4.58, 4.39, 4.97, 4.97, 4.8, 4.71, 4.99, 5.53, 5.84, 5.53, 5.05, 4.69];
+      const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+      const barBaseY = 945;
+      monthly.forEach((val, idx) => {
+        const bx = 66 + idx * 54;
+        const bh = (val / 6.2) * 130;
+        ctx.fillStyle = idx === 8 ? '#10b981' : '#0284c7';
+        ctx.fillRect(bx, barBaseY - bh, 34, bh);
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.fillText(months[idx], bx + 10, barBaseY + 22);
+      });
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createWoodPlankTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#9a5b2c';
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Serat kayu alami
+      for (let i = 0; i < 90; i++) {
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(69, 34, 12, 0.22)' : 'rgba(217, 155, 102, 0.16)';
+        ctx.lineWidth = 1 + Math.random() * 2.5;
+        ctx.beginPath();
+        const y = Math.random() * 256;
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(170, y + (Math.random() - 0.5) * 18, 340, y + (Math.random() - 0.5) * 18, 512, y);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      return tex;
+    }
+
+    function createPlywoodTexture() {
+      // Tekstur Triplek / Stik Es Krim untuk Mode Maket 1:25
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#deb887';
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 140; i++) {
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(160, 115, 65, 0.18)' : 'rgba(245, 222, 179, 0.25)';
+        ctx.lineWidth = 1 + Math.random() * 3;
+        ctx.beginPath();
+        const y = Math.random() * 512;
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y + (Math.random() - 0.5) * 12);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      return tex;
+    }
+
+    function createWheelchairDecalTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.roundRect(16, 16, 224, 224, 28);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.roundRect(26, 26, 204, 204, 20);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 125px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('♿', 128, 134);
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function initDynamicLcdTexture() {
+      lcdCanvas = document.createElement('canvas');
+      lcdCanvas.width = 512;
+      lcdCanvas.height = 256;
+      lcdCtx = lcdCanvas.getContext('2d');
+      lcdTexture = new THREE.CanvasTexture(lcdCanvas);
+      updateLcdDisplay(0);
+    }
+
+    function updateLcdDisplay(elapsedSeconds) {
+      if (!lcdCtx) return;
+      // Bezel layar LCD karakter 16x2 I2C backlight biru/hijau klasik
+      lcdCtx.fillStyle = '#0f172a';
+      lcdCtx.fillRect(0, 0, 512, 256);
+
+      // Layar aktif menyala
+      lcdCtx.fillStyle = isNightMode ? '#0369a1' : '#0284c7';
+      lcdCtx.fillRect(24, 24, 464, 208);
+
+      // Grid piksel halus ala LCD karakter 16x2
+      lcdCtx.fillStyle = 'rgba(255,255,255,0.06)';
+      for (let x = 24; x < 488; x += 29) {
+        lcdCtx.fillRect(x, 24, 2, 208);
+      }
+      lcdCtx.fillRect(24, 126, 464, 4);
+
+      // Hitung mundur kedatangan bus dinamis
+      const eta1 = Math.max(1, 4 - (Math.floor(elapsedSeconds / 8) % 4));
+      const eta2 = Math.max(2, 9 - (Math.floor(elapsedSeconds / 10) % 6));
+      const toggleLine = Math.floor(elapsedSeconds / 4) % 2 === 0;
+
+      lcdCtx.fillStyle = '#f0f9ff';
+      lcdCtx.font = 'bold 34px "JetBrains Mono", monospace';
+      lcdCtx.textAlign = 'left';
+      lcdCtx.fillText(`MJT K4 DAGO: ${eta1}MNT`, 38, 86);
+
+      if (toggleLine) {
+        lcdCtx.fillText(`TMB K2     : ${eta2}MNT`, 38, 188);
+      } else {
+        const statusStr = isNightMode ? 'BAT:94% PIR:AKTIF' : 'SOLAR:5.0V CHG ON';
+        lcdCtx.fillText(statusStr, 38, 188);
+      }
+
+      lcdTexture.needsUpdate = true;
+    }
+
+    // ============================================================================
+    // 4. HELPER MATERIAL SWAPPABLE (SKALA PENUH vs MAKET 1:25 vs X-RAY)
+    // ============================================================================
+    function registerSwappableMaterial(mesh, fullMat, maketMat, xrayOpacity = 0.22) {
+      swappableMaterials.push({
+        mesh,
+        fullMat,
+        maketMat,
+        xrayOpacity
+      });
+      mesh.material = fullMat;
+    }
+
+    function applyMaterialModes() {
+      swappableMaterials.forEach((item) => {
+        const targetMat = isMaketMode ? item.maketMat : item.fullMat;
+        item.mesh.material = targetMat;
+        if (isXrayMode) {
+          targetMat.transparent = true;
+          targetMat.opacity = item.xrayOpacity;
+          targetMat.depthWrite = item.xrayOpacity > 0.5;
+        } else {
+          // Kembalikan transparansi asli jika memang kaca/akrilik
+          const baseTransparent = targetMat.userData && targetMat.userData.baseTransparent;
+          targetMat.transparent = !!baseTransparent;
+          targetMat.opacity = baseTransparent ? targetMat.userData.baseOpacity : 1.0;
+          targetMat.depthWrite = !baseTransparent;
+        }
+        targetMat.needsUpdate = true;
+      });
+    }
+
+    // ============================================================================
+    // 5. KONSTRUKSI MODEL 3D HALTE PINTAR UPI BANDUNG
+    // ============================================================================
+    function buildBusStopModel() {
+      shelterGroup = new THREE.Group();
+      scene.add(shelterGroup);
+
+      // Tekstur
+      const solarTex = createSolarCellTexture();
+      const signTex = createSignboardTexture();
+      const routeTex = createRouteBoardTexture();
+      const woodTex = createWoodPlankTexture();
+      const plywoodTex = createPlywoodTexture();
+      const wheelchairTex = createWheelchairDecalTexture();
+      initDynamicLcdTexture();
+
+      // --- DEFINISI MATERIAL SKALA PENUH & MAKET 1:25 ---
+      const matConcrete = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, metalness: 0.05 });
+      const matPlywoodBase = new THREE.MeshStandardMaterial({ map: plywoodTex, roughness: 0.75 });
+
+      const matRoad = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+      const matAsphaltMaket = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+
+      const matSteelCharcoal = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.42, metalness: 0.65 });
+      const matPopsicleStick = new THREE.MeshStandardMaterial({ map: plywoodTex, color: 0xe6c29f, roughness: 0.7 });
+
+      const matRoofDeck = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 });
+      const matFoamBoard = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 });
+
+      const matGlassFull = new THREE.MeshPhysicalMaterial({
+        color: 0xdbeafe,
+        roughness: 0.12,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.34,
+        transmission: 0.45
+      });
+      matGlassFull.userData = { baseTransparent: true, baseOpacity: 0.34 };
+
+      const matAcrylicMaket = new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.42
+      });
+      matAcrylicMaket.userData = { baseTransparent: true, baseOpacity: 0.42 };
+
+      const matBenchWood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.55 });
+      const matTactileYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 });
+      const matAluminum = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.8 });
+
+      // ------------------------------------------------------------------------
+      // A. PLATFORM TROTOAR, JALAN RAYA, RAMP KURSI RODA & UBIN TAKTIL KUNING
+      // ------------------------------------------------------------------------
+      // Jalan Raya di depan halte (Z = +1.75 s/d +3.8)
+      const roadMesh = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.05, 2.1), matRoad);
+      roadMesh.position.set(0, 0.025, 2.75);
+      roadMesh.receiveShadow = true;
+      registerSwappableMaterial(roadMesh, matRoad, matAsphaltMaket, 0.7);
+      shelterGroup.add(roadMesh);
+
+      // Marka Jalan Putih & Kuning Teluk Bus (Bus Bay)
+      const laneStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(8.2, 0.01, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })
+      );
+      laneStripe.position.set(0, 0.055, 3.6);
+      shelterGroup.add(laneStripe);
+
+      const busBayBorder = new THREE.Mesh(
+        new THREE.BoxGeometry(6.2, 0.01, 0.14),
+        matTactileYellow
+      );
+      busBayBorder.position.set(0, 0.055, 1.9);
+      shelterGroup.add(busBayBorder);
+
+      // Platform Trotoar Utama (7.4m x 3.4m x 0.16m)
+      const sidewalkMesh = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.16, 3.4), matConcrete);
+      sidewalkMesh.position.set(-0.2, 0.08, 0.0);
+      sidewalkMesh.receiveShadow = true;
+      sidewalkMesh.castShadow = true;
+      registerSwappableMaterial(sidewalkMesh, matConcrete, matPlywoodBase, 0.65);
+      shelterGroup.add(sidewalkMesh);
+
+      // Ramp Landai Akses Kursi Roda di sisi kanan (X = +3.5 s/d +4.25)
+      const rampGeo = new THREE.BoxGeometry(0.95, 0.16, 1.6);
+      const rampMesh = new THREE.Mesh(rampGeo, matConcrete);
+      rampMesh.position.set(3.85, 0.05, 0.85);
+      rampMesh.rotation.z = -0.14; // Kemiringan landai menuju trotoar
+      rampMesh.receiveShadow = true;
+      registerSwappableMaterial(rampMesh, matConcrete, matPlywoodBase, 0.65);
+      shelterGroup.add(rampMesh);
+
+      // Ubin Pemandu Tunanetra (Yellow Tactile Guiding Blocks) sepanjang trotoar depan
+      const tactileGroup = new THREE.Group();
+      for (let x = -3.4; x <= 3.3; x += 0.32) {
+        const tile = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.015, 0.30), matTactileYellow);
+        tile.position.set(x, 0.165, 1.28);
+        tile.receiveShadow = true;
+        tactileGroup.add(tile);
+
+        // Tekstur garis timbul (guiding ribs)
+        for (let r = -0.08; r <= 0.08; r += 0.08) {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.008, 0.025), matTactileYellow);
+          rib.position.set(x, 0.175, 1.28 + r);
+          tactileGroup.add(rib);
+        }
+      }
+      // Cabang ubin taktil menuju area boarding & ramp kursi roda
+      for (let z = 0.35; z <= 1.05; z += 0.32) {
+        const tileSide = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.015, 0.28), matTactileYellow);
+        tileSide.position.set(2.15, 0.165, z);
+        tactileGroup.add(tileSide);
+      }
+      shelterGroup.add(tactileGroup);
+
+      // Marka Lantai Area Prioritas Kursi Roda (X = +1.85, Z = -0.25)
+      const wheelchairDecal = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.85, 0.85),
+        new THREE.MeshStandardMaterial({ map: wheelchairTex, roughness: 0.5 })
+      );
+      wheelchairDecal.rotation.x = -Math.PI / 2;
+      wheelchairDecal.position.set(1.9, 0.163, -0.25);
+      shelterGroup.add(wheelchairDecal);
+
+      // ------------------------------------------------------------------------
+      // B. RANGKA BAJA ARSITEKTURAL (MATTE CHARCOAL) & TALANG AIR HUJAN
+      // ------------------------------------------------------------------------
+      const frameGroup = new THREE.Group();
+      const roofAngle = THREE.MathUtils.degToRad(10); // Kemiringan tepat 10 derajat ke Utara (-Z)
+
+      // Fungsi helper membuat balok/tiang baja yang bisa berganti jadi Stik Es Krim pada Mode Maket
+      function createBeam(w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matSteelCharcoal);
+        mesh.position.set(x, y, z);
+        mesh.rotation.set(rx, ry, rz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        registerSwappableMaterial(mesh, matSteelCharcoal, matPopsicleStick, 0.85);
+        frameGroup.add(mesh);
+        return mesh;
+      }
+
+      // 3 Kolom Belakang Utama (Z = -1.12, tinggi 2.52m)
+      [-2.75, 0.0, 2.75].forEach((cx) => {
+        createBeam(0.12, 2.54, 0.12, cx, 0.16 + 1.27, -1.12);
+        // Base plate angkur baja
+        createBeam(0.22, 0.03, 0.22, cx, 0.175, -1.12);
+      });
+
+      // 2 Kolom Samping-Depan (Z = +0.78, tinggi 2.86m agar atap miring 10° ke belakang/Utara)
+      [-2.75, 2.75].forEach((cx) => {
+        createBeam(0.12, 2.88, 0.12, cx, 0.16 + 1.44, 0.78);
+        createBeam(0.22, 0.03, 0.22, cx, 0.175, 0.78);
+      });
+
+      // Balok Melintang Samping (Rafter miring 10° ke Utara / -Z)
+      // Di Z = +0.78 tinggi Y = 3.04; di Z = -1.12 tinggi Y = 2.70 -> selisih 0.34m pada jarak 1.90m (~10.1°)
+      [-2.75, 0.0, 2.75].forEach((cx) => {
+        createBeam(0.10, 0.12, 2.55, cx, 2.86, -0.10, roofAngle, 0, 0);
+      });
+
+      // Balok Longitudinal Depan & Belakang
+      createBeam(5.66, 0.14, 0.12, 0, 3.06, 1.05);
+      createBeam(5.66, 0.14, 0.12, 0, 2.66, -1.25);
+
+      // Talang Air Hujan (Rainwater Gutter) di tritisan belakang (Utara, Z = -1.38) + Pipa Turun
+      createBeam(5.76, 0.09, 0.11, 0, 2.59, -1.38);
+      createBeam(0.07, 2.45, 0.07, -2.84, 1.38, -1.34);
+
+      shelterGroup.add(frameGroup);
+
+      // ------------------------------------------------------------------------
+      // C. ATAP MIRING 10° & ARRAY PANEL SURYA POLIKRISTALIN
+      // ------------------------------------------------------------------------
+      const roofGroup = new THREE.Group();
+      roofGroup.position.set(0, 2.91, -0.12);
+      roofGroup.rotation.x = roofAngle; // Miring 10° menghadap Utara (-Z)
+
+      // Dek Atap Utama
+      const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.07, 2.65), matRoofDeck);
+      roofDeck.castShadow = true;
+      roofDeck.receiveShadow = true;
+      registerSwappableMaterial(roofDeck, matRoofDeck, matFoamBoard, 0.25);
+      roofGroup.add(roofDeck);
+
+      // Rel Aluminium Dudukan Panel Surya (Mounting Rails)
+      [-0.55, 0.55].forEach((rz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 0.05), matAluminum);
+        rail.position.set(0, 0.055, rz);
+        roofGroup.add(rail);
+      });
+
+      // 6 Modul Panel Surya Polikristalin (2 Baris x 3 Kolom)
+      const matSolarCell = new THREE.MeshStandardMaterial({
+        map: solarTex,
+        roughness: 0.22,
+        metalness: 0.35
+      });
+      solarPanelMaterials.push(matSolarCell);
+
+      const panelCols = [-1.72, 0, 1.72];
+      const panelRows = [-0.56, 0.56];
+      panelCols.forEach((px) => {
+        panelRows.forEach((pz) => {
+          const panelUnit = new THREE.Group();
+          panelUnit.position.set(px, 0.09, pz);
+
+          // Bingkai Aluminium Panel
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.035, 1.04), matAluminum);
+          frame.castShadow = true;
+          panelUnit.add(frame);
+
+          // Permukaan Sel Surya Biru Polikristalin
+          const cellSurface = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.038, 0.96), matSolarCell);
+          panelUnit.add(cellSurface);
+
+          roofGroup.add(panelUnit);
+        });
+      });
+
+      shelterGroup.add(roofGroup);
+
+      // ------------------------------------------------------------------------
+      // D. DINDING KACA / AKRILIK ANTI-VANDALISME, PAPAN NAMA & PETA RUTE
+      // ------------------------------------------------------------------------
+      // Panel Kaca/Akrilik Belakang (2 bidang besar kiri & kanan)
+      [-1.38, 1.38].forEach((gx) => {
+        const backGlass = new THREE.Mesh(new THREE.BoxGeometry(2.58, 2.15, 0.03), matGlassFull);
+        backGlass.position.set(gx, 1.38, -1.12);
+        registerSwappableMaterial(backGlass, matGlassFull, matAcrylicMaket, 0.14);
+        shelterGroup.add(backGlass);
+
+        // Bingkai jepit kaca atas & bawah
+        createBeam(2.62, 0.05, 0.06, gx, 2.46, -1.12);
+        createBeam(2.62, 0.05, 0.06, gx, 0.30, -1.12);
+      });
+
+      // Panel Kaca/Akrilik Samping Kiri & Kanan (Windbreak)
+      [-2.75, 2.75].forEach((sx) => {
+        const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.15, 1.75), matGlassFull);
+        sideGlass.position.set(sx, 1.42, -0.17);
+        registerSwappableMaterial(sideGlass, matGlassFull, matAcrylicMaket, 0.14);
+        shelterGroup.add(sideGlass);
+      });
+
+      // Papan Nama Fasad Depan: "HALTE UPI BANDUNG"
+      const signBox = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 0.48, 0.14),
+        matSteelCharcoal
+      );
+      signBox.position.set(0, 3.08, 1.12);
+      signBox.castShadow = true;
+      registerSwappableMaterial(signBox, matSteelCharcoal, matFoamBoard, 0.45);
+      shelterGroup.add(signBox);
+
+      const signFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.28, 0.42),
+        new THREE.MeshStandardMaterial({
+          map: signTex,
+          roughness: 0.3,
+          emissive: new THREE.Color(0x0ea5e9),
+          emissiveMap: signTex,
+          emissiveIntensity: 0.35
+        })
+      );
+      signFace.position.set(0, 3.08, 1.195);
+      shelterGroup.add(signFace);
+
+      // Papan Peta Rute Metro Jabar Trans & Grafik Radiasi Surya (Dinding Belakang Kiri)
+      const routeFrame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.54, 0.06), matSteelCharcoal);
+      routeFrame.position.set(-1.38, 1.45, -1.07);
+      shelterGroup.add(routeFrame);
+
+      const routeBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.10, 1.46),
+        new THREE.MeshStandardMaterial({
+          map: routeTex,
+          roughness: 0.4,
+          emissive: new THREE.Color(0xffffff),
+          emissiveMap: routeTex,
+          emissiveIntensity: 0.18
+        })
+      );
+      routeBoard.position.set(-1.38, 1.45, -1.038);
+      shelterGroup.add(routeBoard);
+
+      // ------------------------------------------------------------------------
+      // E. BANGKU PENUMPANG KAYU HANGAT (SISAKAN RUANG KURSI RODA DI KANAN)
+      // ------------------------------------------------------------------------
+      const benchGroup = new THREE.Group();
+      // Bangku dari X = -2.45 sampai X = +0.95 (panjang 3.4m), menyisakan X = +1.15 s/d +2.65 untuk kursi roda
+      [-2.1, -0.75, 0.6].forEach((bx) => {
+        // Kaki penyangga baja L-bracket
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, 0.48), matSteelCharcoal);
+        leg.position.set(bx, 0.16 + 0.23, -0.76);
+        leg.castShadow = true;
+        registerSwappableMaterial(leg, matSteelCharcoal, matPopsicleStick, 0.8);
+        benchGroup.add(leg);
+      });
+
+      // 5 Bilah Dudukan Kayu (atau Stik Es Krim pada Mode Maket)
+      for (let s = 0; s < 5; s++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.035, 0.085), matBenchWood);
+        slat.position.set(-0.75, 0.63, -0.95 + s * 0.098);
+        slat.castShadow = true;
+        slat.receiveShadow = true;
+        registerSwappableMaterial(slat, matBenchWood, matPopsicleStick, 0.85);
+        benchGroup.add(slat);
+      }
+      // 2 Bilah Sandaran Punggung
+      for (let b = 0; b < 2; b++) {
+        const backSlat = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.09, 0.03), matBenchWood);
+        backSlat.position.set(-0.75, 0.85 + b * 0.12, -1.01);
+        backSlat.castShadow = true;
+        registerSwappableMaterial(backSlat, matBenchWood, matPopsicleStick, 0.85);
+        benchGroup.add(backSlat);
+      }
+      shelterGroup.add(benchGroup);
+
+      // ------------------------------------------------------------------------
+      // F. KOMPONEN PINTAR IOT & ELEKTRONIK (SESUAI LIST DRAFT 2)
+      // ------------------------------------------------------------------------
+
+      // 1. BOX KONTROL IOT & BATERAI (ESP32, 2x18650, CN3065, BMS, MT3608)
+      const iotBoxGroup = new THREE.Group();
+      iotBoxGroup.position.set(2.25, 2.52, -0.88);
+
+      // Bodi utama box weatherproof abu-abu industri
+      const boxBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.36, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.3 })
+      );
+      boxBody.castShadow = true;
+      iotBoxGroup.add(boxBody);
+
+      // Penutup depan semi-transparan agar komponen internal (ESP32 + 2x18650) terlihat!
+      const boxCover = new THREE.Mesh(
+        new THREE.BoxGeometry(0.52, 0.32, 0.02),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x94a3b8,
+          transparent: true,
+          opacity: 0.32,
+          roughness: 0.15
+        })
+      );
+      boxCover.position.set(0, 0, 0.125);
+      iotBoxGroup.add(boxCover);
+
+      // Detail Internal: 2x Baterai Li-ion 18650 (biru/ungu silinder) di dalam holder
+      const matCell18650 = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3, metalness: 0.4 });
+      [-0.04, 0.04].forEach((by) => {
+        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 16), matCell18650);
+        cell.rotation.z = Math.PI / 2;
+        cell.position.set(-0.14, by + 0.05, 0.05);
+        iotBoxGroup.add(cell);
+      });
+
+      // Detail Internal: Board ESP32 DevKit V1 (PCB hitam + shield logam WiFi)
+      const espBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.08, 0.02),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+      );
+      espBoard.position.set(0.12, 0.06, 0.06);
+      iotBoxGroup.add(espBoard);
+
+      const espShield = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.055, 0.015),
+        matAluminum
+      );
+      espShield.position.set(0.14, 0.06, 0.075);
+      iotBoxGroup.add(espShield);
+
+      // Detail Internal: Modul Solar Charger CN3065 & Boost Converter MT3608 (PCB biru/hijau)
+      const chargerPcb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.06, 0.018),
+        new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.4 })
+      );
+      chargerPcb.position.set(-0.12, -0.08, 0.06);
+      iotBoxGroup.add(chargerPcb);
+
+      const boostPcb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.06, 0.018),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+      );
+      boostPcb.position.set(0.11, -0.08, 0.06);
+      iotBoxGroup.add(boostPcb);
+
+      // LED indikator status baterai hijau berkedip
+      const statusLed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.014, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e })
+      );
+      statusLed.position.set(0.22, 0.12, 0.115);
+      iotBoxGroup.add(statusLed);
+
+      shelterGroup.add(iotBoxGroup);
+
+      // 2. LAYAR INFORMASI DIGITAL PENUMPANG (LCD 16x2 I2C / DISPLAY KEDATANGAN)
+      const lcdGroup = new THREE.Group();
+      lcdGroup.position.set(-2.55, 1.88, 0.55);
+      lcdGroup.rotation.y = Math.PI / 5; // Menghadap ke area penumpang & depan
+
+      // Lengan bracket ke kolom kiri-depan
+      const lcdBracket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), matSteelCharcoal);
+      lcdBracket.position.set(-0.14, 0, -0.04);
+      lcdGroup.add(lcdBracket);
+
+      // Casing layar digital
+      const lcdHousing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.25, 0.07), matSteelCharcoal);
+      lcdHousing.castShadow = true;
+      lcdGroup.add(lcdHousing);
+
+      // Permukaan layar LCD dinamis
+      const lcdScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.41, 0.20),
+        new THREE.MeshBasicMaterial({ map: lcdTexture })
+      );
+      lcdScreen.position.set(0, 0, 0.038);
+      lcdGroup.add(lcdScreen);
+
+      shelterGroup.add(lcdGroup);
+
+      // 3. PENERANGAN ADAPTIF LED STRIP PLAFON + SENSOR PIR (HC-SR501) & LDR
+      const lightingGroup = new THREE.Group();
+      lightingGroup.position.set(0, 2.83, -0.10);
+      lightingGroup.rotation.x = roofAngle;
+
+      // 2 Jalur LED Strip di plafon
+      [-1.35, 1.35].forEach((lx) => {
+        const stripHousing = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.03, 0.08), matAluminum);
+        stripHousing.position.set(lx, -0.02, 0);
+        lightingGroup.add(stripHousing);
+
+        const ledMat = new THREE.MeshStandardMaterial({
+          color: 0xfef3c7,
+          emissive: 0xfde68a,
+          emissiveIntensity: 0.15,
+          roughness: 0.2
+        });
+        ceilingLedMeshes.push(ledMat);
+
+        const ledDiffuser = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.018, 0.06), ledMat);
+        ledDiffuser.position.set(lx, -0.036, 0);
+        lightingGroup.add(ledDiffuser);
+      });
+
+      // Modul Sensor PIR HC-SR501 (Kubah Fresnel Putih) + LDR di tengah plafon
+      const sensorBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.03, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+      );
+      sensorBase.position.set(0, -0.025, 0.15);
+      lightingGroup.add(sensorBase);
+
+      const pirDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.042, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+      );
+      pirDome.rotation.x = Math.PI;
+      pirDome.position.set(-0.03, -0.04, 0.15);
+      lightingGroup.add(pirDome);
+
+      // Sensor Cahaya LDR (Photoresistor kecil di samping PIR)
+      const ldrSensor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.015, 0.015, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3 })
+      );
+      ldrSensor.position.set(0.045, -0.042, 0.15);
+      lightingGroup.add(ldrSensor);
+
+      shelterGroup.add(lightingGroup);
+
+      // 4. KAMERA PENGAWAS MINI CCTV (ESP32-CAM) DI SUDUT ATAS
+      const cctvGroup = new THREE.Group();
+      cctvGroup.position.set(-2.60, 2.76, 0.78);
+
+      const camMount = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.12, 12), matSteelCharcoal);
+      camMount.position.set(0, 0.06, 0);
+      cctvGroup.add(camMount);
+
+      const camBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.09, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+      );
+      camBody.rotation.set(0.38, 0.55, 0);
+      cctvGroup.add(camBody);
+
+      const camLens = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.032, 0.04, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.8 })
+      );
+      camLens.rotation.x = Math.PI / 2 + 0.38;
+      camLens.rotation.z = -0.55;
+      camLens.position.set(0.04, -0.03, 0.07);
+      cctvGroup.add(camLens);
+
+      const recLed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.009, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      recLed.position.set(0.02, 0.02, 0.085);
+      cctvGroup.add(recLed);
+
+      shelterGroup.add(cctvGroup);
+
+      // 5. TOMBOL DARURAT (EMERGENCY PANIC BUTTON + BUZZER) PADA KETINGGIAN RAMAH KURSI RODA
+      const panicGroup = new THREE.Group();
+      panicGroup.position.set(2.64, 1.25, 0.78);
+
+      // Kotak peringatan kuning-hitam
+      const panicBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.22, 0.09),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+      );
+      panicBox.castShadow = true;
+      panicGroup.add(panicBox);
+
+      // Tombol tekan merah besar
+      const panicBtnMat = new THREE.MeshStandardMaterial({
+        color: 0xdc2626,
+        emissive: 0xef4444,
+        emissiveIntensity: 0.25,
+        roughness: 0.3
+      });
+      panicButtonMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.035, 20), panicBtnMat);
+      panicButtonMesh.rotation.x = Math.PI / 2;
+      panicButtonMesh.position.set(0, 0.02, 0.055);
+      panicGroup.add(panicButtonMesh);
+
+      // Kisi-kisi Buzzer Piezo di bagian bawah box
+      const buzzerGrille = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 0.01, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+      );
+      buzzerGrille.rotation.x = Math.PI / 2;
+      buzzerGrille.position.set(0, -0.06, 0.046);
+      panicGroup.add(buzzerGrille);
+
+      // Halo alarm saat tombol darurat diuji
+      panicHaloMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.05, 0.09, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff2a55, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+      );
+      panicHaloMesh.position.set(0, 0.02, 0.075);
+      panicGroup.add(panicHaloMesh);
+
+      shelterGroup.add(panicGroup);
+
+      // ------------------------------------------------------------------------
+      // G. JALUR KABEL DAYA DC & ANIMASI PARTIKEL ALIRAN ENERGI
+      // ------------------------------------------------------------------------
+      buildEnergyConduitsAndParticles();
+
+      // ------------------------------------------------------------------------
+      // H. FIGUR SKALA MANUSIA & PENGGUNA KURSI RODA (INKLUSIVITAS & TRIGGER PIR)
+      // ------------------------------------------------------------------------
+      buildInclusiveFigures();
+    }
+
+    function buildEnergyConduitsAndParticles() {
+      wiringGroup = new THREE.Group();
+      energyParticlesGroup = new THREE.Group();
+      shelterGroup.add(wiringGroup);
+      shelterGroup.add(energyParticlesGroup);
+
+      // Definisi jalur kabel DC (dari Panel Surya -> Box IoT -> Beban)
+      const routes = [
+        {
+          name: 'solar_to_iot',
+          type: 'charge',
+          color: 0x38bdf8,
+          points: [
+            new THREE.Vector3(0.0, 2.95, -0.35),
+            new THREE.Vector3(1.5, 2.82, -0.75),
+            new THREE.Vector3(2.25, 2.68, -0.88)
+          ]
+        },
+        {
+          name: 'iot_to_led',
+          type: 'load',
+          color: 0xfbbf24,
+          points: [
+            new THREE.Vector3(2.25, 2.65, -0.88),
+            new THREE.Vector3(2.25, 2.78, -0.15),
+            new THREE.Vector3(0.0, 2.83, -0.10)
+          ]
+        },
+        {
+          name: 'iot_to_lcd_cctv',
+          type: 'load',
+          color: 0x34d399,
+          points: [
+            new THREE.Vector3(2.0, 2.62, -0.95),
+            new THREE.Vector3(-2.55, 2.62, -0.95),
+            new THREE.Vector3(-2.55, 2.75, 0.75),
+            new THREE.Vector3(-2.55, 1.92, 0.55)
+          ]
+        },
+        {
+          name: 'iot_to_panic',
+          type: 'load',
+          color: 0xf43f5e,
+          points: [
+            new THREE.Vector3(2.48, 2.52, -0.88),
+            new THREE.Vector3(2.68, 2.52, 0.78),
+            new THREE.Vector3(2.68, 1.25, 0.78)
+          ]
+        }
+      ];
+
+      routes.forEach((route) => {
+        const curve = new THREE.CatmullRomCurve3(route.points);
+        const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.013, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: route.color,
+          emissive: route.color,
+          emissiveIntensity: 0.35,
+          roughness: 0.4
+        });
+        const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+        wiringGroup.add(tubeMesh);
+
+        // Buat 4 partikel aliran energi di sepanjang kurva
+        for (let i = 0; i < 4; i++) {
+          const pMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.032, 10, 10),
+            new THREE.MeshBasicMaterial({ color: route.color })
+          );
+          energyParticlesGroup.add(pMesh);
+          energyParticles.push({
+            mesh: pMesh,
+            curve: curve,
+            type: route.type,
+            offset: i / 4,
+            speed: route.type === 'charge' ? 0.38 : 0.28
+          });
+        }
+      });
+    }
+
+    function buildInclusiveFigures() {
+      // Siluet minimalis modern untuk menunjukkan skala & inklusivitas (kompatibel r128 tanpa CapsuleGeometry)
+      passengersGroup = new THREE.Group();
+      const matFigure = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        roughness: 0.5,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.88
+      });
+      const matChairWheel = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+      const matChairFrame = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3, metalness: 0.6 });
+
+      // 1. Pengguna Kursi Roda di Area Prioritas (X = +1.9, Z = -0.22)
+      const wcUser = new THREE.Group();
+      wcUser.position.set(1.9, 0.16, -0.22);
+
+      // Roda kursi roda kiri & kanan
+      [-0.24, 0.24].forEach((wx) => {
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 10, 24), matChairWheel);
+        wheel.rotation.y = Math.PI / 2;
+        wheel.position.set(wx, 0.28, 0);
+        wcUser.add(wheel);
+      });
+      // Dudukan & sandaran kursi roda
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.42), matChairFrame);
+      seat.position.set(0, 0.44, 0.02);
+      wcUser.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.05), matChairFrame);
+      back.position.set(0, 0.65, -0.18);
+      wcUser.add(back);
+
+      // Tubuh pengguna kursi roda
+      const torsoWc = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.48, 14), matFigure);
+      torsoWc.position.set(0, 0.72, -0.02);
+      torsoWc.castShadow = true;
+      wcUser.add(torsoWc);
+
+      const headWc = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 16), matFigure);
+      headWc.position.set(0, 1.07, 0.0);
+      headWc.castShadow = true;
+      wcUser.add(headWc);
+
+      passengersGroup.add(wcUser);
+
+      // 2. Penumpang Berdiri di dekat Layar Digital (X = -1.85, Z = 0.25)
+      const commuter = new THREE.Group();
+      commuter.position.set(-1.85, 0.16, 0.25);
+      commuter.rotation.y = -0.45;
+
+      const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.85, 14), matFigure);
+      legs.position.set(0, 0.425, 0);
+      legs.castShadow = true;
+      commuter.add(legs);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.56, 14), matFigure);
+      torso.position.set(0, 1.12, 0);
+      torso.castShadow = true;
+      commuter.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), matFigure);
+      head.position.set(0, 1.52, 0);
+      head.castShadow = true;
+      commuter.add(head);
+
+      passengersGroup.add(commuter);
+      shelterGroup.add(passengersGroup);
+    }
+
+    // ============================================================================
+    // 6. PENCAHAYAAN SCENE & LINGKUNGAN (SIANG vs MALAM + PIR)
+    // ============================================================================
+    function setupLighting() {
+      hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.75);
+      scene.add(hemiLight);
+
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+      scene.add(ambientLight);
+
+      // Cahaya Matahari dari arah Utara-Timur Laut (menerangi panel surya miring 10° Utara)
+      sunLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
+      sunLight.position.set(4.5, 9.5, -6.5);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 25;
+      const d = 6.5;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      // Lampu LED Plafon Halte (aktif terang saat Mode Malam + Sensor PIR mendeteksi penumpang)
+      shelterCeilingLight = new THREE.PointLight(0xfef08a, 0.1, 7.5);
+      shelterCeilingLight.position.set(0, 2.65, 0.0);
+      shelterCeilingLight.castShadow = false;
+      scene.add(shelterCeilingLight);
+
+      // Cahaya aksen papan nama halte
+      signPointLight = new THREE.PointLight(0x38bdf8, 0.25, 4.0);
+      signPointLight.position.set(0, 2.85, 1.45);
+      scene.add(signPointLight);
+
+      // Cahaya alarm tombol darurat
+      panicPointLight = new THREE.PointLight(0xff2a55, 0, 3.5);
+      panicPointLight.position.set(2.64, 1.35, 1.05);
+      scene.add(panicPointLight);
+    }
+
+    function applyEnvironmentLighting() {
+      if (isNightMode) {
+        scene.background = new THREE.Color(0x060b14);
+        scene.fog = new THREE.FogExp2(0x060b14, 0.032);
+        hemiLight.intensity = 0.22;
+        ambientLight.intensity = 0.15;
+        sunLight.intensity = 0.12;
+        sunLight.color.setHex(0x60a5fa);
+
+        // Sensor LDR mendeteksi gelap + Sensor PIR HC-SR501 aktif -> LED Plafon menyala terang!
+        shelterCeilingLight.intensity = 2.4;
+        signPointLight.intensity = 1.1;
+        ceilingLedMeshes.forEach((m) => {
+          m.emissiveIntensity = 2.2;
+        });
+      } else {
+        scene.background = new THREE.Color(0x0f172a);
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.022);
+        hemiLight.intensity = 0.8;
+        ambientLight.intensity = 0.4;
+        sunLight.intensity = 1.5;
+        sunLight.color.setHex(0xfffbeb);
+
+        // Siang hari: LDR mematikan lampu utama untuk hemat daya
+        shelterCeilingLight.intensity = 0.08;
+        signPointLight.intensity = 0.3;
+        ceilingLedMeshes.forEach((m) => {
+          m.emissiveIntensity = 0.12;
+        });
+      }
+      updateLcdDisplay(clock.getElapsedTime());
+    }
+
+    // ============================================================================
+    // 7. HOTSPOT 3D INTERAKTIF & UI INSPEKTOR
+    // ============================================================================
+    function initHotspotsAndSidebar() {
+      const hotspotsLayer = document.getElementById('hotspots-layer');
+      const componentList = document.getElementById('component-list');
+
+      COMPONENTS_DATA.forEach((comp, index) => {
+        // 1. Buat Pin 3D di atas kanvas
+        const pin = document.createElement('button');
+        pin.id = `pin-${comp.id}`;
+        pin.className =
+          'hotspot-pin flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 text-white border border-slate-600/80 shadow-lg backdrop-blur-md text-[11px] font-semibold';
+        pin.innerHTML = `
+          <span class="relative w-2.5 h-2.5 rounded-full pulse-ring" style="background-color:${comp.color}; color:${comp.color}"></span>
+          <span class="whitespace-nowrap">${comp.shortName}</span>
+        `;
+        pin.onclick = () => selectComponent(comp.id);
+        hotspotsLayer.appendChild(pin);
+
+        // 2. Buat Item di Daftar Sidebar Kiri
+        const itemBtn = document.createElement('button');
+        itemBtn.id = `list-btn-${comp.id}`;
+        itemBtn.onclick = () => selectComponent(comp.id);
+        itemBtn.className =
+          'w-full text-left p-2.5 rounded-xl bg-slate-800/50 hover:bg-slate-800 border border-slate-700/60 transition flex items-center justify-between gap-2 group';
+        itemBtn.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0" style="background-color:${comp.color}25; color:${comp.color}; border: 1px solid ${comp.color}55">
+              ${index + 1}
+            </span>
+            <div class="truncate">
+              <div class="text-xs font-semibold text-slate-100 group-hover:text-white truncate">${comp.shortName}</div>
+              <div class="text-[10px] text-slate-400 truncate">${comp.category}</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-mono-tech text-slate-300 bg-slate-950/60 px-2 py-0.5 rounded-md shrink-0">${comp.powerBadge}</span>
+        `;
+        componentList.appendChild(itemBtn);
+      });
+    }
+
+    function updateHotspotsPosition() {
+      const layer = document.getElementById('hotspots-layer');
+      if (!showHotspots) {
+        layer.style.display = 'none';
+        return;
+      }
+      layer.style.display = 'block';
+
+      const widthHalf = window.innerWidth / 2;
+      const heightHalf = window.innerHeight / 2;
+
+      COMPONENTS_DATA.forEach((comp) => {
+        const pin = document.getElementById(`pin-${comp.id}`);
+        if (!pin) return;
+
+        const proj = comp.anchor.clone().project(camera);
+        // Sembunyikan jika berada di belakang kamera
+        if (proj.z > 1) {
+          pin.style.opacity = '0';
+          pin.style.pointerEvents = 'none';
+          return;
+        }
+
+        const x = proj.x * widthHalf + widthHalf;
+        const y = -(proj.y * heightHalf) + heightHalf;
+        pin.style.left = `${x}px`;
+        pin.style.top = `${y}px`;
+        pin.style.opacity = '1';
+        pin.style.pointerEvents = 'auto';
+
+        if (activeComponentId === comp.id) {
+          pin.style.borderColor = comp.color;
+          pin.style.boxShadow = `0 0 16px ${comp.color}80`;
+        } else {
+          pin.style.borderColor = 'rgba(100, 116, 139, 0.75)';
+          pin.style.boxShadow = '';
+        }
+      });
+    }
+
+    function selectComponent(id) {
+      const comp = COMPONENTS_DATA.find((c) => c.id === id);
+      if (!comp) return;
+
+      activeComponentId = id;
+      switchTab('components');
+      if (!sidebarOpen) toggleSidebar();
+
+      // Perbarui Kartu Detail
+      document.getElementById('detail-category').textContent = comp.category;
+      document.getElementById('detail-category').style.color = comp.color;
+      document.getElementById('detail-title').textContent = comp.name;
+      document.getElementById('detail-power-badge').textContent = comp.powerBadge;
+      document.getElementById('detail-desc').textContent = comp.description;
+
+      const specsGrid = document.getElementById('detail-specs');
+      specsGrid.innerHTML = comp.specs
+        .map(
+          (s) => `
+          <div class="bg-slate-950/60 rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-400 text-[10px]">${s.label}</div>
+            <div class="font-mono-tech font-semibold text-slate-100 mt-0.5">${s.value}</div>
+          </div>
+        `
+        )
+        .join('');
+
+      const actionContainer = document.getElementById('detail-action-container');
+      if (comp.actionLabel && comp.actionFn) {
+        actionContainer.classList.remove('hidden');
+        actionContainer.innerHTML = `
+          <button onclick="${comp.actionFn}()" class="w-full py-2 px-3 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 shadow transition">
+            ⚡ ${comp.actionLabel}
+          </button>
+        `;
+      } else {
+        actionContainer.classList.add('hidden');
+        actionContainer.innerHTML = '';
+      }
+
+      // Highlight tombol di daftar
+      COMPONENTS_DATA.forEach((c) => {
+        const btn = document.getElementById(`list-btn-${c.id}`);
+        if (btn) {
+          btn.style.borderColor = c.id === id ? c.color : 'rgba(51, 65, 85, 0.6)';
+          btn.style.backgroundColor = c.id === id ? 'rgba(30, 41, 59, 0.95)' : '';
+        }
+      });
+
+      // Gerakkan kamera menuju komponen terpilih
+      targetCamPos.copy(comp.camPos);
+      targetLookAt.copy(comp.camTarget);
+      cameraAnimating = true;
+    }
+
+    // ============================================================================
+    // 8. AKSI KONTROL UI, PRESET KAMERA, & SIMULASI SENSOR
+    // ============================================================================
+    function setCameraPreset(preset) {
+      activeComponentId = null;
+      const presets = {
+        perspective: { pos: new THREE.Vector3(5.6, 3.5, 6.2), target: new THREE.Vector3(0, 1.35, 0) },
+        solar: { pos: new THREE.Vector3(2.6, 5.3, -4.2), target: new THREE.Vector3(0, 2.85, -0.15) },
+        iot: { pos: new THREE.Vector3(0.95, 2.38, 0.85), target: new THREE.Vector3(2.2, 2.48, -0.88) },
+        front: { pos: new THREE.Vector3(0, 2.0, 6.8), target: new THREE.Vector3(0, 1.45, 0) },
+        side: { pos: new THREE.Vector3(6.6, 2.1, 1.6), target: new THREE.Vector3(0.5, 1.15, 0) }
+      };
+
+      const selected = presets[preset] || presets.perspective;
+      targetCamPos.copy(selected.pos);
+      targetLookAt.copy(selected.target);
+      cameraAnimating = true;
+
+      // Update gaya tombol preset aktif
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.classList.remove('bg-cyan-600', 'text-white');
+        btn.classList.add('text-slate-300');
+      });
+      if (event && event.currentTarget) {
+        event.currentTarget.classList.add('bg-cyan-600', 'text-white');
+        event.currentTarget.classList.remove('text-slate-300');
+      }
+    }
+
+    function toggleTimeMode() {
+      isNightMode = !isNightMode;
+      const btn = document.getElementById('btn-time-mode');
+      const icon = document.getElementById('time-icon');
+      const label = document.getElementById('time-label');
+
+      if (isNightMode) {
+        icon.textContent = '🌙';
+        label.textContent = 'Mode Malam + PIR Aktif';
+        btn.className =
+          'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 hover:bg-indigo-500/35 transition';
+        showToast('Mode Malam: Sensor LDR gelap & PIR mendeteksi penumpang → LED plafon menyala terang!');
+      } else {
+        icon.textContent = '☀️';
+        label.textContent = 'Mode Siang (Charging)';
+        btn.className =
+          'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 transition';
+        showToast('Mode Siang: Panel surya 10° Utara mengisi baterai 2×18650 via CN3065.');
+      }
+      applyEnvironmentLighting();
+    }
+
+    function toggleMaketMode() {
+      isMaketMode = !isMaketMode;
+      const btn = document.getElementById('btn-maket-mode');
+      const label = document.getElementById('maket-label');
+      const badge = document.getElementById('scale-badge');
+
+      if (isMaketMode) {
+        label.textContent = 'Mode Maket 1:25';
+        badge.textContent = 'Maket 1:25 (Triplek, Foam Board, Stik Es Krim)';
+        btn.className =
+          'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-600/30 text-amber-200 border border-amber-400/50 hover:bg-amber-600/40 transition';
+        showToast('Mode Maket 1:25 Aktif: Material berubah menjadi Triplek/MDF, Foam Board, Akrilik & Stik Es Krim.');
+      } else {
+        label.textContent = 'Desain Skala Penuh';
+        badge.textContent = 'Skala Penuh 1:1';
+        btn.className =
+          'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-600/60 hover:bg-slate-700 transition';
+        showToast('Desain Skala Penuh 1:1 Aktif: Baja powder-coated charcoal, kaca tempered & kayu.');
+      }
+      applyMaterialModes();
+    }
+
+    function toggleXrayMode() {
+      isXrayMode = !isXrayMode;
+      const btn = document.getElementById('btn-xray-mode');
+      if (isXrayMode) {
+        btn.className =
+          'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 transition';
+        showToast('Mode X-Ray Aktif: Menampilkan jalur kabel daya DC & aliran energi antar modul IoT.');
+      } else {
+        btn.className =
+          'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-600/60 hover:bg-slate-700 transition';
+      }
+      applyMaterialModes();
+    }
+
+    function toggleHotspots() {
+      showHotspots = !showHotspots;
+      const btn = document.getElementById('btn-pins-mode');
+      btn.style.opacity = showHotspots ? '1' : '0.55';
+    }
+
+    function toggleSidebar() {
+      sidebarOpen = !sidebarOpen;
+      const sidebar = document.getElementById('left-sidebar');
+      const chevron = document.getElementById('sidebar-chevron');
+      if (sidebarOpen) {
+        sidebar.style.transform = 'translateX(0)';
+        sidebar.style.opacity = '1';
+        sidebar.style.pointerEvents = 'auto';
+        chevron.style.transform = 'rotate(0deg)';
+      } else {
+        sidebar.style.transform = 'translateX(-115%)';
+        sidebar.style.opacity = '0';
+        sidebar.style.pointerEvents = 'none';
+        chevron.style.transform = 'rotate(180deg)';
+      }
+    }
+
+    function switchTab(tabName) {
+      const panelComp = document.getElementById('panel-components');
+      const panelEnergy = document.getElementById('panel-energy');
+      const tabComp = document.getElementById('tab-components');
+      const tabEnergy = document.getElementById('tab-energy');
+
+      if (tabName === 'components') {
+        panelComp.classList.remove('hidden');
+        panelEnergy.classList.add('hidden');
+        tabComp.className = 'py-2 px-2.5 rounded-xl text-xs font-semibold bg-cyan-600 text-white shadow transition';
+        tabEnergy.className = 'py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/70 transition';
+      } else {
+        panelComp.classList.add('hidden');
+        panelEnergy.classList.remove('hidden');
+        tabEnergy.className = 'py-2 px-2.5 rounded-xl text-xs font-semibold bg-cyan-600 text-white shadow transition';
+        tabComp.className = 'py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/70 transition';
+      }
+    }
+
+    function setShadingScenario(factor, btnEl) {
+      document.querySelectorAll('.shade-btn').forEach((b) => {
+        b.className = 'shade-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:border-cyan-400';
+      });
+      if (btnEl) {
+        btnEl.className = 'shade-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-cyan-600/30 text-cyan-200 border border-cyan-400';
+      }
+
+      // Perhitungan berdasarkan kapasitas panel 16,2 Wp, GHI rata-rata 5,01 kWh/m2/hari, dan faktor bayangan
+      const effectiveHarvest = (16.2 * 5.01 * factor).toFixed(1);
+      const balancePct = Math.round(((effectiveHarvest - 49.8) / 49.8) * 100);
+      const sign = balancePct >= 0 ? `+${balancePct}%` : `${balancePct}%`;
+      const outEl = document.getElementById('solar-yield-output');
+      outEl.textContent = `${effectiveHarvest} Wh/hari (${balancePct >= 0 ? 'Surplus' : 'Defisit'} ${sign})`;
+      outEl.className = `font-mono-tech font-bold text-xs ${balancePct >= 0 ? 'text-emerald-400' : 'text-amber-400'}`;
+    }
+
+    function triggerPirDemo() {
+      if (!isNightMode) toggleTimeMode();
+      shelterCeilingLight.intensity = 3.2;
+      showToast('Sensor PIR HC-SR501 terpicu! Lampu LED plafon menyala 100% selama penumpang berada di halte.');
+    }
+
+    function triggerPanicDemo() {
+      panicActiveTimer = 4.5;
+      showToast('DARURAT AKTIF: Tombol Panic ditekan! Buzzer berbunyi & sinyal darurat terkirim ke pusat kendali Dishub.');
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const text = document.getElementById('toast-text');
+      text.textContent = msg;
+      banner.classList.remove('opacity-0', '-translate-y-2');
+      banner.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('opacity-0', '-translate-y-2');
+        banner.classList.remove('opacity-100', 'translate-y-0');
+      }, 4200);
+    }
+
+    // ============================================================================
+    // 9. INISIALISASI SCENE & ANIMATION LOOP
+    // ============================================================================
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+      scene.fog = new THREE.FogExp2(0x0f172a, 0.022);
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.copy(targetCamPos);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.03; // Mencegah kamera tembus ke bawah tanah
+      controls.minDistance = 1.2;
+      controls.maxDistance = 18;
+      controls.target.copy(targetLookAt);
+
+      // Hentikan animasi otomatis kamera jika pengguna menyentuh kontrol secara manual
+      controls.addEventListener('start', () => {
+        cameraAnimating = false;
+      });
+
+      // Grid lantai halus sebagai referensi ruang
+      const groundGrid = new THREE.GridHelper(28, 28, 0x334155, 0x1e293b);
+      groundGrid.position.y = -0.002;
+      scene.add(groundGrid);
+
+      setupLighting();
+      buildBusStopModel();
+      initHotspotsAndSidebar();
+      applyEnvironmentLighting();
+
+      window.addEventListener('resize', onWindowResize);
+      animate();
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    let lastLcdUpdate = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Transisi kamera halus menuju preset / komponen
+      if (cameraAnimating) {
+        camera.position.lerp(targetCamPos, 0.065);
+        controls.target.lerp(targetLookAt, 0.065);
+        if (camera.position.distanceTo(targetCamPos) < 0.03 && controls.target.distanceTo(targetLookAt) < 0.03) {
+          cameraAnimating = false;
+        }
+      }
+
+      // 2. Animasi partikel aliran energi di kabel DC
+      energyParticles.forEach((p) => {
+        // Saat malam, partikel pengisian surya berhenti; saat siang, aliran charging aktif
+        if (p.type === 'charge' && isNightMode) {
+          p.mesh.visible = false;
+          return;
+        }
+        p.mesh.visible = true;
+        const t = (elapsed * p.speed + p.offset) % 1;
+        const pos = p.curve.getPointAt(t);
+        p.mesh.position.copy(pos);
+      });
+
+      // 3. Animasi simulasi Panic Button (kedipan strobo merah)
+      if (panicActiveTimer > 0) {
+        panicActiveTimer -= dt;
+        const flash = Math.sin(elapsed * 22) > 0;
+        panicPointLight.intensity = flash ? 3.5 : 0.2;
+        panicHaloMesh.material.opacity = flash ? 0.9 : 0.1;
+        panicHaloMesh.scale.setScalar(1 + (Math.sin(elapsed * 14) + 1) * 0.35);
+      } else {
+        panicPointLight.intensity = 0;
+        panicHaloMesh.material.opacity = 0;
+      }
+
+      // 4. Perbarui layar informasi LCD setiap 1 detik
+      if (elapsed - lastLcdUpdate > 1.0) {
+        updateLcdDisplay(elapsed);
+        lastLcdUpdate = elapsed;
+      }
+
+      controls.update();
+      updateHotspotsPosition();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      try {
+        initScene();
+      } catch (err) {
+        console.error('Gagal memuat scene 3D:', err);
+        showToast('Terjadi kesalahan saat memuat tampilan 3D. Silakan muat ulang halaman.');
+      }
+    };
+  </script>
+</body>
+</html>

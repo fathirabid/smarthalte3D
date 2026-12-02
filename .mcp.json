@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"Agent Skills": {
+			"type": "http",
+			"url": "https://agentskills.io/mcp"
+		}
+	}
+}

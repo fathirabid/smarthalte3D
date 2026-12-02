@@ -1,0 +1,303 @@
+/* ==========================================================================
+   openworld.css — UI Rapi & Kanvas Peta Kota 1:1 Simetris (Gaya 3D GTA SA)
+   Smart Solar Bus Stop 3D — Metropolitan Bandung Digital Twin (2,4 × 2,4 km)
+   ========================================================================== */
+
+/* Bingkai atmosfer hangat khas GTA San Andreas (halus, 0% menghalangi klik) */
+#ow-gta-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 190, 105, 0.02) 46%, rgba(217, 119, 36, 0.13) 88%, rgba(45, 22, 8, 0.28) 100%),
+    linear-gradient(180deg, rgba(251, 146, 60, 0.06) 0%, rgba(0, 0, 0, 0) 32%, rgba(245, 158, 11, 0.05) 100%);
+}
+
+body.ow-gta-sa #ow-gta-vignette {
+  opacity: 1;
+}
+
+/* ---------- Banner Nama Kawasan (Khas GTA SA — Bebas Tabrakan Menu Kanan) ---------- */
+#ow-district-banner {
+  position: fixed;
+  right: 14.2rem;
+  bottom: 4.8rem;
+  z-index: 26;
+  pointer-events: none;
+  text-align: right;
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 760px) {
+  #ow-district-banner {
+    right: 1rem;
+    bottom: 5.2rem;
+  }
+}
+
+#ow-district-banner.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+#ow-district-banner .ow-db-kicker {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--ui-text, #0F172A);
+  background: var(--ui-bg, #FFFFFF);
+  border: 1px solid var(--ui-line, #E2E8F0);
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin-bottom: 4px;
+}
+
+#ow-district-banner .ow-db-title {
+  font-family: 'Space Grotesk', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(20px, 2.4vw, 28px);
+  line-height: 1.1;
+  color: #FFFFFF;
+  text-shadow: 0 2px 6px rgba(15, 23, 42, 0.72);
+}
+
+body:not(.ow-gta-sa) #ow-district-banner .ow-db-title {
+  color: #FFFFFF;
+}
+
+#ow-district-banner .ow-db-sub {
+  margin-top: 3px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #F8FAFC;
+  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.85);
+}
+
+/* ---------- Popover Daftar Pindah Cepat 6 Titik Halte (Terang & Hairline 1px) ---------- */
+#ow-station-popover {
+  position: fixed;
+  top: 3.85rem;
+  right: 0.875rem;
+  z-index: 42;
+  width: min(340px, calc(100vw - 1.75rem));
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+  background: var(--ui-bg, #FFFFFF);
+  color: var(--ui-text, #0F172A);
+  border: 1px solid var(--ui-line, #E2E8F0);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+@media (max-width: 760px) {
+  #ow-station-popover {
+    top: 4.6rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+  }
+}
+
+#ow-station-popover[hidden] {
+  display: none !important;
+}
+
+.ow-st-item {
+  width: 100%;
+  text-align: left;
+  background: var(--ui-surface, #F8FAFC);
+  color: var(--ui-text, #0F172A);
+  border: 1px solid var(--ui-line, #E2E8F0);
+  border-radius: 8px;
+  padding: 8px 10px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+}
+
+.ow-st-item:hover {
+  background: var(--ui-bg, #FFFFFF);
+  border-color: var(--ui-accent-line, #BFDBFE);
+}
+
+.ow-st-item.is-active {
+  background: var(--ui-accent-soft, #EFF6FF);
+  border-color: var(--ui-accent, #1D4ED8);
+}
+
+header > div:last-child button.ow-gta-active-btn {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+  border-color: #F59E0B !important;
+}
+
+/* ---------- Modal Peta Kota [M]: Bingkai Kanvas 1:1 Presisi & Simetris ---------- */
+#ow-map-modal {
+  --ow-map-size: min(580px, calc(100vh - 136px), calc(100vw - 360px));
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#ow-map-modal[hidden] {
+  display: none !important;
+}
+
+.ow-map-shell {
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  background: var(--ui-bg, #FFFFFF);
+  color: var(--ui-text, #0F172A);
+  border: 1px solid var(--ui-line, #E2E8F0);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body.ow-gta-sa .ow-map-shell {
+  border-color: #F59E0B;
+}
+
+.ow-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ui-line, #E2E8F0);
+  background: var(--ui-surface, #F8FAFC);
+}
+
+.ow-map-body {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+/* Kanvas Peta dikunci 1:1 persegi murni: 0% penyok/ketarik & 0% ruang kosong berantakan */
+.ow-map-stage {
+  width: var(--ow-map-size);
+  height: var(--ow-map-size);
+  flex-shrink: 0;
+  background: #0d1726;
+  position: relative;
+  overflow: hidden;
+}
+
+#ow-fullmap-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ow-map-side {
+  width: 308px;
+  height: var(--ow-map-size);
+  flex-shrink: 0;
+  border-left: 1px solid var(--ui-line, #E2E8F0);
+  background: var(--ui-bg, #FFFFFF);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ow-map-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ow-map-sec-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ui-mute, #475569);
+}
+
+.ow-map-poi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--ui-surface, #F8FAFC);
+  border: 1px solid var(--ui-line, #E2E8F0);
+  font-size: 11px;
+  color: var(--ui-text, #0F172A);
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.ow-map-poi:hover {
+  background: var(--ui-bg, #FFFFFF);
+  border-color: var(--ui-accent-line, #BFDBFE);
+}
+
+.ow-map-poi.is-active {
+  background: var(--ui-accent-soft, #EFF6FF);
+  border-color: var(--ui-accent, #1D4ED8);
+}
+
+.ow-map-jump-tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--ui-accent-soft, #EFF6FF);
+  border: 1px solid var(--ui-accent-line, #BFDBFE);
+  color: var(--ui-accent, #1D4ED8);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ow-map-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--ui-line, #E2E8F0);
+  background: var(--ui-surface, #F8FAFC);
+  color: var(--ui-mute, #475569);
+}
+
+@media (max-width: 900px) {
+  #ow-map-modal {
+    --ow-map-size: min(440px, calc(100vw - 36px), calc(100vh - 300px));
+  }
+  .ow-map-body {
+    flex-direction: column;
+    align-items: center;
+  }
+  .ow-map-side {
+    width: var(--ow-map-size);
+    height: 190px;
+    border-left: none;
+    border-top: 1px solid var(--ui-line, #E2E8F0);
+  }
+}
